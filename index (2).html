@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field Station — Smart Rural Agriculture Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+    --soil:      #2F241C;
+    --soil-soft: #4A392C;
+    --leaf:      #3F6B34;
+    --leaf-bright:#5C9A4B;
+    --wheat:     #D6A93A;
+    --clay-red:  #B4482E;
+    --field-bg:  #EEF1E4;
+    --card-bg:   #FBFBF6;
+    --line:      #DDDFC9;
+  }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse at top left, #F4F6E9 0%, var(--field-bg) 55%);
+    color:var(--soil);
+    font-family:'Inter', sans-serif;
+  }
+  header{
+    padding:36px 24px 28px;
+    text-align:center;
+    border-bottom:2px solid var(--line);
+    background:
+      repeating-linear-gradient(135deg, transparent 0 22px, rgba(63,107,52,0.05) 22px 24px);
+  }
+  header .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--leaf);
+    font-weight:600;
+  }
+  header h1{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:clamp(28px,4vw,42px);
+    margin:8px 0 6px;
+  }
+  header p{
+    margin:0;
+    color:var(--soil-soft);
+    font-size:14.5px;
+  }
+  .wrap{ max-width:1080px; margin:0 auto; padding:28px 20px 60px; }
+
+  .connbar{
+    display:flex; align-items:center; gap:10px;
+    background:var(--card-bg); border:1px solid var(--line);
+    border-radius:10px; padding:12px 16px; margin-bottom:24px;
+    font-size:13.5px; font-family:'JetBrains Mono', monospace;
+  }
+  .dot{ width:9px; height:9px; border-radius:50%; background:#999; flex-shrink:0; }
+  .dot.live{ background:var(--leaf-bright); box-shadow:0 0 0 4px rgba(92,154,75,0.18); }
+  .dot.down{ background:var(--clay-red); box-shadow:0 0 0 4px rgba(180,72,46,0.18); }
+
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(220px,1fr));
+    gap:18px;
+    margin-bottom:20px;
+  }
+  .card{
+    background:var(--card-bg);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:22px;
+  }
+  .card .label{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11.5px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--soil-soft);
+    margin-bottom:10px;
+  }
+  .card .big{
+    font-family:'Fraunces', serif;
+    font-size:44px;
+    font-weight:600;
+    line-height:1;
+  }
+  .card .unit{ font-size:18px; color:var(--soil-soft); margin-left:4px; }
+
+  /* --- signature element: soil moisture gauge --- */
+  .gauge-card{ display:flex; flex-direction:column; align-items:center; }
+  .gauge{ position:relative; width:160px; height:160px; margin:6px 0 4px; }
+  .gauge svg{ transform:rotate(-90deg); }
+  .gauge-track{ fill:none; stroke:var(--line); stroke-width:14; }
+  .gauge-fill{ fill:none; stroke:var(--leaf-bright); stroke-width:14; stroke-linecap:round; transition:stroke-dashoffset .6s ease; }
+  .gauge-text{
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+  }
+  .gauge-text .val{ font-family:'Fraunces', serif; font-size:32px; font-weight:700; }
+  .gauge-text .tag{ font-family:'JetBrains Mono', monospace; font-size:10.5px; text-transform:uppercase; color:var(--soil-soft); margin-top:2px; }
+
+  .status-pill{
+    display:inline-block; padding:6px 14px; border-radius:999px;
+    font-family:'JetBrains Mono', monospace; font-size:12.5px; font-weight:600;
+    letter-spacing:.04em;
+  }
+  .status-on{ background:#E1EFDA; color:#2E5225; }
+  .status-off{ background:#F3E0DA; color:#8C3521; }
+
+  .control-card{ grid-column:1 / -1; }
+  .control-row{ display:flex; gap:12px; flex-wrap:wrap; margin-top:14px; }
+  button{
+    flex:1; min-width:150px;
+    padding:14px 18px;
+    border:none; border-radius:10px;
+    font-family:'Inter', sans-serif;
+    font-weight:600; font-size:14.5px;
+    cursor:pointer;
+    transition:transform .12s ease, filter .12s ease;
+  }
+  button:active{ transform:scale(.97); }
+  .btn-on{ background:var(--leaf); color:white; }
+  .btn-off{ background:var(--clay-red); color:white; }
+  .btn-auto{ background:var(--wheat); color:var(--soil); }
+  button:hover{ filter:brightness(1.06); }
+  button:disabled{ opacity:.45; cursor:default; }
+
+  .inventory{ margin-top:20px; }
+  table{ width:100%; border-collapse:collapse; }
+  th, td{ padding:12px 10px; text-align:left; border-bottom:1px solid var(--line); font-size:14px; }
+  th{ font-family:'JetBrains Mono', monospace; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--soil-soft); }
+
+  footer{ text-align:center; padding:26px; color:var(--soil-soft); font-size:12.5px; }
+  a{ color:var(--leaf); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Field Station 01 · Global Access</div>
+  <h1>🌱 Smart Rural Agriculture Hub</h1>
+  <p>Live soil, climate &amp; irrigation control — anywhere in the world</p>
+</header>
+
+<div class="wrap">
+
+  <div class="connbar">
+    <span class="dot" id="connDot"></span>
+    <span id="connText">Connecting to Supabase…</span>
+    <span style="margin-left:auto; opacity:.7" id="lastUpdate"></span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label">Temperature</div>
+      <div class="big"><span id="temperature">--</span><span class="unit">°C</span></div>
+    </div>
+    <div class="card">
+      <div class="label">Humidity</div>
+      <div class="big"><span id="humidity">--</span><span class="unit">%</span></div>
+    </div>
+    <div class="card gauge-card">
+      <div class="label">Soil Moisture</div>
+      <div class="gauge">
+        <svg width="160" height="160" viewBox="0 0 160 160">
+          <circle class="gauge-track" cx="80" cy="80" r="68"></circle>
+          <circle class="gauge-fill" id="gaugeFill" cx="80" cy="80" r="68"
+            stroke-dasharray="427.3" stroke-dashoffset="427.3"></circle>
+        </svg>
+        <div class="gauge-text">
+          <div class="val" id="soilVal">--</div>
+          <div class="tag" id="soilTag">reading</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="label">Irrigation State</div>
+      <div style="margin-top:6px"><span class="status-pill status-off" id="irrigPill">OFF</span></div>
+      <div class="label" style="margin-top:16px">Control Mode</div>
+      <div style="font-family:'Fraunces',serif; font-size:20px; margin-top:4px" id="modeVal">Automatic</div>
+    </div>
+  </div>
+
+  <div class="card control-card">
+    <div class="label">Manual Override</div>
+    <div class="control-row">
+      <button class="btn-on" id="btnOn">Turn irrigation ON</button>
+      <button class="btn-off" id="btnOff">Turn irrigation OFF</button>
+      <button class="btn-auto" id="btnAuto">Switch to AUTOMATIC</button>
+    </div>
+    <p style="font-size:12.5px; color:var(--soil-soft); margin-top:12px">
+      Commands are written to Supabase instantly. The ESP32 in the field checks for new commands every ~5 seconds.
+    </p>
+  </div>
+
+  <div class="card inventory">
+    <div class="label">Surplus Crop Inventory</div>
+    <table>
+      <tr><th>Crop</th><th>Available</th><th>Unit</th></tr>
+      <tr><td>🍅 Tomato</td><td>120</td><td>kg</td></tr>
+      <tr><td>🍌 Banana</td><td>80</td><td>kg</td></tr>
+      <tr><td>🥬 Vegetables</td><td>65</td><td>kg</td></tr>
+      <tr><td>🌾 Rice</td><td>200</td><td>kg</td></tr>
+    </table>
+  </div>
+
+</div>
+
+<footer>Smart Rural Agriculture Hub · Powered by ESP32 + Supabase, deployed on Vercel</footer>
+
+<script>
+// =====================================================
+  // FILL THESE IN — Supabase Dashboard -> Project Settings -> API
+  // =====================================================
+  const SUPABASE_URL = "https://szfszjbuzqtrngbfkxbp.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_LgW1jFF_pjq-0CzupWOPKQ_IeBz33hZ";
+
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const $ = (id) => document.getElementById(id);
+  const CIRC = 2 * Math.PI * 68; // gauge circumference
+
+  function setConn(state){
+    const dot = $("connDot"), text = $("connText");
+    dot.className = "dot " + (state === "live" ? "live" : state === "down" ? "down" : "");
+    text.textContent = state === "live" ? "Live — connected to Supabase"
+                       : state === "down" ? "Connection lost — retrying…"
+                       : "Connecting to Supabase…";
+  }
+
+  function renderReading(row){
+    if(!row) return;
+    $("temperature").textContent = row.temperature?.toFixed(1) ?? "--";
+    $("humidity").textContent = row.humidity?.toFixed(1) ?? "--";
+
+    const soil = row.soil_moisture ?? 0;
+    $("soilVal").textContent = soil + "%";
+    $("soilTag").textContent = soil < 30 ? "dry" : soil < 40 ? "moderate" : "wet";
+    const offset = CIRC - (Math.min(100, Math.max(0, soil)) / 100) * CIRC;
+    $("gaugeFill").style.strokeDashoffset = offset;
+    $("gaugeFill").style.stroke = soil < 30 ? "var(--clay-red)" : soil < 40 ? "var(--wheat)" : "var(--leaf-bright)";
+
+    const pill = $("irrigPill");
+    pill.textContent = row.irrigation ? "ON — WATERING" : "OFF";
+    pill.className = "status-pill " + (row.irrigation ? "status-on" : "status-off");
+
+    $("lastUpdate").textContent = "updated " + new Date(row.created_at).toLocaleTimeString();
+  }
+
+  function renderControl(row){
+    if(!row) return;
+    $("modeVal").textContent = row.auto_mode ? "Automatic" : "Manual";
+    const manual = !row.auto_mode;
+    $("btnOn").disabled = false;
+    $("btnOff").disabled = false;
+  }
+
+  async function fetchLatestReading(){
+    const { data, error } = await sb
+      .from("sensor_readings")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .single();
+    if(error){ setConn("down"); return; }
+    setConn("live");
+    renderReading(data);
+  }
+
+  async function fetchControlState(){
+    const { data, error } = await sb
+      .from("control_state")
+      .select("*")
+      .eq("id", 1)
+      .single();
+    if(!error) renderControl(data);
+  }
+
+  async function sendCommand(command){
+    const patch = command === "auto"
+      ? { auto_mode: true, irrigation_command: "auto" }
+      : { auto_mode: false, irrigation_command: command };
+    await sb.from("control_state").update(patch).eq("id", 1);
+    fetchControlState();
+  }
+
+  $("btnOn").addEventListener("click", () => sendCommand("on"));
+  $("btnOff").addEventListener("click", () => sendCommand("off"));
+  $("btnAuto").addEventListener("click", () => sendCommand("auto"));
+
+  // Realtime updates (requires Replication enabled on both tables in Supabase)
+  sb.channel("public:sensor_readings")
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "sensor_readings" },
+      (payload) => { setConn("live"); renderReading(payload.new); })
+    .subscribe();
+
+  sb.channel("public:control_state")
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "control_state" },
+      (payload) => renderControl(payload.new))
+    .subscribe();
+
+  // Fallback polling in case realtime isn't enabled yet
+  fetchLatestReading();
+  fetchControlState();
+  setInterval(fetchLatestReading, 8000);
+  setInterval(fetchControlState, 8000);
+</script>
+
+</body>
+</html>
